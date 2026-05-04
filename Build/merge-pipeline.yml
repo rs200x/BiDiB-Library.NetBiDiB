@@ -14,6 +14,7 @@ trigger:
       - releases/*
       - development
       - netDev
+      - dev/*
 
 pool:
   vmImage: "windows-2022"
