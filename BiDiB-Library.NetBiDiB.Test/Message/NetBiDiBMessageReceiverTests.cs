@@ -12,115 +12,113 @@ using org.bidib.Net.Core.Services.Interfaces;
 using org.bidib.Net.NetBiDiB.Message;
 using org.bidib.Net.Testing;
 
-namespace org.bidib.Net.NetBiDiB.Test.Message
+namespace org.bidib.Net.NetBiDiB.Test.Message;
+
+[TestClass]
+[TestCategory(TestCategory.UnitTest)]
+public class NetBiDiBMessageReceiverTests : TestClass<NetBiDiBMessageReceiver>
 {
+    private Mock<IBiDiBNodesFactory> nodesFactory;
+    private BiDiBNode node;
 
-    [TestClass]
-    [TestCategory(TestCategory.UnitTest)]
-    public class NetBiDiBMessageReceiverTests : TestClass<NetBiDiBMessageReceiver>
+    protected override void OnTestInitialize()
     {
-        private Mock<IBiDiBNodesFactory> nodesFactory;
-        private BiDiBNode node;
+        base.OnTestInitialize();
 
-        protected override void OnTestInitialize()
-        {
-            base.OnTestInitialize();
+        node = new BiDiBNode { Address = new byte[] { 0 } };
+        nodesFactory = new Mock<IBiDiBNodesFactory>();
 
-            node = new BiDiBNode { Address = new byte[] { 0 } };
-            nodesFactory = new Mock<IBiDiBNodesFactory>();
+        Target = new NetBiDiBMessageReceiver(nodesFactory.Object);
+    }
 
-            Target = new NetBiDiBMessageReceiver(nodesFactory.Object);
-        }
+    [TestMethod]
+    public void ProcessMessage_ShouldNotProcess_WhenMessageNull()
+    {
+        // Arrange
 
-        [TestMethod]
-        public void ProcessMessage_ShouldNotProcess_WhenMessageNull()
-        {
-            // Arrange
+        // Act
+        Target.ProcessMessage(null);
 
-            // Act
-            Target.ProcessMessage(null);
+        // Assert
+        nodesFactory.Verify(x => x.GetNode(It.IsAny<byte[]>()), Times.Never);
+    }
 
-            // Assert
-            nodesFactory.Verify(x => x.GetNode(It.IsAny<byte[]>()), Times.Never);
-        }
+    [TestMethod]
+    public void ProcessMessage_ShouldSetOKState_WhenLogon()
+    {
+        // Arrange
+        var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LOGON);
+        var message = new BiDiBInputMessage(messageBytes);
+        nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
 
-        [TestMethod]
-        public void ProcessMessage_ShouldSetOKState_WhenLogon()
-        {
-            // Arrange
-            var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LOGON);
-            var message = new BiDiBInputMessage(messageBytes);
-            nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
+        // Act
+        Target.ProcessMessage(message);
 
-            // Act
-            Target.ProcessMessage(message);
+        // Assert
+        node.State.Should().Be(NodeState.Ok);
+    }
 
-            // Assert
-            node.State.Should().Be(NodeState.Ok);
-        }
+    [TestMethod]
+    public void ProcessMessage_ShouldSetAvailableState_WhenLogoff()
+    {
+        // Arrange
+        var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LOGOFF);
+        var message = new BiDiBInputMessage(messageBytes);
+        nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
 
-        [TestMethod]
-        public void ProcessMessage_ShouldSetAvailableState_WhenLogoff()
-        {
-            // Arrange
-            var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LOGOFF);
-            var message = new BiDiBInputMessage(messageBytes);
-            nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
+        // Act
+        Target.ProcessMessage(message);
 
-            // Act
-            Target.ProcessMessage(message);
+        // Assert
+        node.State.Should().Be(NodeState.Available);
+    }
 
-            // Assert
-            node.State.Should().Be(NodeState.Available);
-        }
+    [TestMethod]
+    public void HandleLocalLinkMessage_ShouldNotProcess_WhenMessageNotLocalLinkType()
+    {
+        // Arrange
+        var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LINK);
+        var message = new BiDiBInputMessage(messageBytes);
 
-        [TestMethod]
-        public void HandleLocalLinkMessage_ShouldNotProcess_WhenMessageNotLocalLinkType()
-        {
-            // Arrange
-            var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LINK);
-            var message = new BiDiBInputMessage(messageBytes);
+        // Act
+        Target.ProcessMessage(message);
 
-            // Act
-            Target.ProcessMessage(message);
+        // Assert
+        nodesFactory.Verify(x => x.GetNode(It.IsAny<byte[]>()), Times.Never);
+    }
 
-            // Assert
-            nodesFactory.Verify(x => x.GetNode(It.IsAny<byte[]>()), Times.Never);
-        }
+    [TestMethod]
+    public void HandleLocalLinkMessage_ShouldSetUnavailableState()
+    {
+        // Arrange
+        var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LINK, 0,
+            0x81, 0x41, 0x42, 0x43);
+        var message = new LocalLinkMessage(messageBytes);
+        nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
 
-        [TestMethod]
-        public void HandleLocalLinkMessage_ShouldSetUnavailableState()
-        {
-            // Arrange
-            var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LINK, 0,
-                0x81, 0x41, 0x42, 0x43);
-            var message = new LocalLinkMessage(messageBytes);
-            nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
+        // Act
+        Target.ProcessMessage(message);
 
-            // Act
-            Target.ProcessMessage(message);
+        // Assert
+        node.State.Should().Be(NodeState.Unavailable);
+        node.StateInfo.Should()
+            .Be(string.Format(CultureInfo.CurrentCulture, Resources.NodeControlledByOther, "ABC"));
+    }
 
-            // Assert
-            node.State.Should().Be(NodeState.Unavailable);
-            node.StateInfo.Should()
-                .Be(string.Format(CultureInfo.CurrentCulture, Resources.NodeControlledByOther, "ABC"));
-        }
+    [TestMethod]
+    public void HandleLocalLinkMessage_ShouldSetAvailableState()
+    {
+        // Arrange
+        var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LINK, 0,
+            0x82, 0, 0, 0, 0, 0, 0, 1);
+        var message = new LocalLinkMessage(messageBytes);
+        nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
 
-        [TestMethod]
-        public void HandleLocalLinkMessage_ShouldSetAvailableState()
-        {
-            // Arrange
-            var messageBytes = BiDiBMessageGenerator.GenerateMessage(new byte[] { 0 }, BiDiBMessage.MSG_LOCAL_LINK, 0,
-                0x82, 0, 0, 0, 0, 0, 0, 1);
-            var message = new LocalLinkMessage(messageBytes);
-            nodesFactory.Setup(x => x.GetNode(It.IsAny<byte[]>())).Returns(node);
+        // Act
+        Target.ProcessMessage(message);
 
-            // Act
-            Target.ProcessMessage(message);
-
-            // Assert
-            node.State.Should().Be(NodeState.Available);
-            node.StateInfo.Should().Be(Resources.NodeAvailableForControl);
-        }
+        // Assert
+        node.State.Should().Be(NodeState.Available);
+        node.StateInfo.Should().Be(Resources.NodeAvailableForControl);
     }
 }

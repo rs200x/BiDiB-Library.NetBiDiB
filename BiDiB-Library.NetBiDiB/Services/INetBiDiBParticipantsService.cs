@@ -1,14 +1,13 @@
 using System.Collections.Generic;
 using org.bidib.Net.NetBiDiB.Models;
 
-namespace org.bidib.Net.NetBiDiB.Services
+namespace org.bidib.Net.NetBiDiB.Services;
+
+public interface INetBiDiBParticipantsService
 {
-  public interface INetBiDiBParticipantsService
-  {
-    IEnumerable<NetBiDiBParticipant> TrustedParticipants { get; }
+  IEnumerable<NetBiDiBParticipant> TrustedParticipants { get; }
 
-    void Initialize(INetBiDiBConfig config);
+  void Initialize(INetBiDiBConfig config);
 
-    void AddOrUpdate(NetBiDiBParticipant participant);
-  }
+  void AddOrUpdate(NetBiDiBParticipant participant);
 }

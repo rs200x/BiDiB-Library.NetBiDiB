@@ -10,55 +10,54 @@ using org.bidib.Net.NetBiDiB.Models;
 using org.bidib.Net.NetBiDiB.Services;
 using org.bidib.Net.Testing;
 
-namespace org.bidib.Net.NetBiDiB.Test.Controllers
+namespace org.bidib.Net.NetBiDiB.Test.Controllers;
+
+[TestClass]
+[TestCategory(TestCategory.UnitTest)]
+public class ConnectionControllerFactoryTests : TestClass<ConnectionControllerFactory>
 {
-    [TestClass]
-    [TestCategory(TestCategory.UnitTest)]
-    public class ConnectionControllerFactoryTests : TestClass<ConnectionControllerFactory>
+    private Mock<INetBiDiBMessageProcessor> messageProcessor;
+    private Mock<INetBiDiBParticipantsService> participantsService;
+
+    protected override void OnTestInitialize()
     {
-        private Mock<INetBiDiBMessageProcessor> messageProcessor;
-        private Mock<INetBiDiBParticipantsService> participantsService;
+        base.OnTestInitialize();
 
-        protected override void OnTestInitialize()
+        messageProcessor = new Mock<INetBiDiBMessageProcessor>().SetupAllProperties();
+        participantsService = new Mock<INetBiDiBParticipantsService>();
+        var loggerFactory = new Mock<ILoggerFactory>();
+        loggerFactory.Setup(x => x.CreateLogger(It.IsAny<string>())).Returns(new Mock<ILogger>().Object);
+        Target = new ConnectionControllerFactory(messageProcessor.Object, participantsService.Object, Mock.Of<IMessageFactory>(), loggerFactory.Object);
+    }
+
+    [TestMethod]
+    public void ConnectionType_ShouldBeNetBiDiB()
+    {
+        // Arrange
+
+        // Act
+
+        // Assert
+        Target.ConnectionType.Should().Be(InterfaceConnectionType.NetBiDiB);
+    }
+
+    [TestMethod]
+    public void GetController_ShouldCreateAndInitController()
+    {
+        // Arrange
+        var config = new NetBidibConfig
         {
-            base.OnTestInitialize();
+            NetBiDiBHostAddress = "127.0.0.1",
+            NetBiDiBPortNumber = 123,
+            ApplicationName = "APP"
+        };
 
-            messageProcessor = new Mock<INetBiDiBMessageProcessor>().SetupAllProperties();
-            participantsService = new Mock<INetBiDiBParticipantsService>();
-            var loggerFactory = new Mock<ILoggerFactory>();
-            loggerFactory.Setup(x => x.CreateLogger(It.IsAny<string>())).Returns(new Mock<ILogger>().Object);
-            Target = new ConnectionControllerFactory(messageProcessor.Object, participantsService.Object, Mock.Of<IMessageFactory>(), loggerFactory.Object);
-        }
+        // Act
+        var controller = Target.GetController(config);
 
-        [TestMethod]
-        public void ConnectionType_ShouldBeNetBiDiB()
-        {
-            // Arrange
-
-            // Act
-
-            // Assert
-            Target.ConnectionType.Should().Be(InterfaceConnectionType.NetBiDiB);
-        }
-
-        [TestMethod]
-        public void GetController_ShouldCreateAndInitController()
-        {
-            // Arrange
-            var config = new NetBidibConfig
-            {
-                NetBiDiBHostAddress = "127.0.0.1",
-                NetBiDiBPortNumber = 123,
-                ApplicationName = "APP"
-            };
-
-            // Act
-            var controller = Target.GetController(config);
-
-            // Assert
-            controller.Should().NotBeNull();
-            controller.ConnectionName.Should().Be("netBiDiB 00200DFB000A14 -> 127.0.0.1:123");
-            messageProcessor.Object.Emitter.Should().Be("APP");
-        }
+        // Assert
+        controller.Should().NotBeNull();
+        controller.ConnectionName.Should().Be("netBiDiB 00200DFB000A14 -> 127.0.0.1:123");
+        messageProcessor.Object.Emitter.Should().Be("APP");
     }
 }
