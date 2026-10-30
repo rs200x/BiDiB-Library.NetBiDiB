@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<AssemblyName>org.bidib.Net.NetBiDiB</AssemblyName>
 		<RootNamespace>org.bidib.Net.NetBiDiB</RootNamespace>
@@ -13,7 +13,7 @@
 		<Product>BiDiB-Library - NetBiDiB Extension</Product>
 		<PackageId>org.bidib.net.netbidib</PackageId>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<PackageReadmeFile>readme.md</PackageReadmeFile>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -44,7 +44,7 @@
 	<ItemGroup>
 		<Folder Include="Message\" />
 		<None Include="bidib_logo.png" Pack="true" PackagePath="\" />
-		<None Include="readme.md" Pack="true" PackagePath="\" />
+		<None Include="..\README.md" Link="README.md" Pack="true" PackagePath="\" />
 		<Compile Remove="Controllers\NetBiDiBServerController.cs" />
 		<None Include="Controllers\NetBiDiBServerController.cs" />
 		<Compile Remove="Controllers\ServerControllerFactory.cs" />
