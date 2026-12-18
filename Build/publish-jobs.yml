@@ -1,0 +1,61 @@
+jobs:
+- job: PushGitHub
+  displayName: "Push current branch to GitHub"
+  dependsOn: Build
+  condition: succeededOrFailed()
+  pool:
+    vmImage: windows-latest
+  steps:
+  - checkout: self
+    path: s/source
+    fetchDepth: 0
+
+  - checkout: githubMirror
+    path: s/github
+    persistCredentials: true
+    fetchDepth: 0
+
+  - task: PowerShell@2
+    inputs:
+      targetType: inline
+      workingDirectory: '$(Pipeline.Workspace)/s/github'
+      script: |
+        $branchRef = $env:BUILD_SOURCEBRANCH
+        if ($branchRef -notmatch '^refs/heads/.+') { throw "Expected a branch ref, got '$branchRef'." }
+        git fetch "$(Pipeline.Workspace)/s/source" HEAD
+        if ($LASTEXITCODE -ne 0) { throw "Git fetch failed with exit code $LASTEXITCODE" }
+        git push origin "FETCH_HEAD:$branchRef"
+        if ($LASTEXITCODE -ne 0) { throw "Git push failed with exit code $LASTEXITCODE" }
+
+- job: ApproveNuGetPublish
+  displayName: "Approve NuGet.org publish"
+  dependsOn: Build
+  condition: in(dependencies.Build.result, 'Succeeded', 'SucceededWithIssues')
+  pool: server
+  timeoutInMinutes: 4320
+  steps:
+  - task: ManualValidation@1
+    timeoutInMinutes: 4320
+    inputs:
+      notifyUsers: ""
+      instructions: "Approve publishing the packages to nuget.org."
+      onTimeout: reject
+
+- job: PublishNuGet
+  displayName: "Publish to NuGet.org"
+  dependsOn: ApproveNuGetPublish
+  pool:
+    vmImage: windows-latest
+  steps:
+  - task: DownloadPipelineArtifact@2
+    inputs:
+      artifact: NuGetPackages
+      path: '$(Pipeline.Workspace)/packages'
+
+  - task: NuGetCommand@2
+    displayName: "Publish packages to NuGet.org"
+    inputs:
+      command: push
+      packagesToPush: '$(Pipeline.Workspace)/packages/**/*.nupkg;!$(Pipeline.Workspace)/packages/**/*.symbols.nupkg'
+      nuGetFeedType: external
+      publishFeedCredentials: NuGet.org

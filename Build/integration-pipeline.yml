@@ -6,18 +6,25 @@ trigger:
   batch: true
   branches:
     include:
-      - "*"
-    exclude:
-      - main
-      - refs/pull/*
+      - dev/*
+      - feature/*
+      - bugfix/*
 
-pool:
-  vmImage: "windows-2022"
+resources:
+  repositories:
+  - repository: githubMirror
+    type: github
+    endpoint: github.com_rs200x
+    name: rs200x/BiDiB-Library.NetBiDiB
 
 variables:
   - template: variables.yml
 
-steps:
+jobs:
+- job: Build
+  pool:
+    vmImage: "windows-2022"
+  steps:
   - checkout: self
     persistCredentials: true
 
@@ -32,37 +39,30 @@ steps:
       nugetConfigPath: 'nuget.config'
       restoreArguments: '/property:Configuration=$(BuildConfiguration)'
 
-  - task: SonarCloudPrepare@3
+  - task: SonarCloudPrepare@5
     inputs:
-      SonarCloud: 'rs200x'
+      SonarCloud: 'SonarQube_rs200x'
       organization: 'rs200x-github'
       scannerMode: 'dotnet'
       projectKey: 'bidib-library-netbidib'
       projectVersion: '$(version)'
   
-  - task: VSBuild@1
+  - task: DotNetCoreCLI@2
     inputs:
-      solution: '$(solution)'
-      platform: "$(buildPlatform)"
-      configuration: "$(buildConfiguration)"
-      msbuildArgs: "/p:DeployOnBuild=true /p:DeployTarget=Package;CreatePackageOnPublish=true"
+      command: build
+      projects: '$(solution)'
+      arguments: '--configuration $(buildConfiguration) --no-restore /p:Platform="$(buildPlatform)" /p:DeployOnBuild=true /p:DeployTarget=Package /p:CreatePackageOnPublish=true'
 
-  - task: VSTest@2
+  - task: DotNetCoreCLI@2
     continueOnError: true
     inputs:
-      testSelector: "testAssemblies"
-      testAssemblyVer2: |
-        **\*.Test.dll
-        !**\*TestAdapter.dll
-        !**\obj\**
-      searchFolder: "$(System.DefaultWorkingDirectory)"
-      testFiltercriteria: TestCategory=UnitTest|TestCategory=IntegrationTest
-      codeCoverageEnabled: true
-      runSettingsFile: '$(System.DefaultWorkingDirectory)\CodeCoverage.runsettings'
+      command: test
+      projects: '$(solution)'
+      arguments: '--configuration $(buildConfiguration) --no-build --filter "TestCategory=UnitTest|TestCategory=IntegrationTest" --settings CodeCoverage.runsettings'
 
-  - task: SonarCloudAnalyze@3
+  - task: SonarCloudAnalyze@5
 
-  - task: BuildQualityChecks@9
+  - task: BuildQualityChecks@10
     continueOnError: true
     inputs:
       checkWarnings: true
@@ -107,6 +107,13 @@ steps:
       publishVstsFeed: '318ba8a7-6ebb-41b0-994d-1baee3e08af0'
       allowPackageConflicts: true
       
-  - task: SonarCloudPublish@3
+  - task: SonarCloudPublish@5
     inputs:
       pollingTimeoutSec: "300"
+
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: '$(Build.ArtifactStagingDirectory)'
+      artifact: NuGetPackages
+
+- template: publish-jobs.yml

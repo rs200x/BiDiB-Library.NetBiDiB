@@ -37,27 +37,20 @@ steps:
       nugetConfigPath: 'nuget.config'
       restoreArguments: '/property:Configuration=$(BuildConfiguration)'
   
-  - task: VSBuild@1
+  - task: DotNetCoreCLI@2
     inputs:
-      solution: '$(solution)'
-      platform: "$(buildPlatform)"
-      configuration: "$(buildConfiguration)"
-      msbuildArgs: "/p:DeployOnBuild=true /p:DeployTarget=Package;CreatePackageOnPublish=true"
+      command: build
+      projects: '$(solution)'
+      arguments: '--configuration $(buildConfiguration) --no-restore /p:Platform="$(buildPlatform)" /p:DeployOnBuild=true /p:DeployTarget=Package /p:CreatePackageOnPublish=true'
 
-  - task: VSTest@2
+  - task: DotNetCoreCLI@2
     continueOnError: false
     inputs:
-      testSelector: "testAssemblies"
-      testAssemblyVer2: |
-        **\*.Test.dll
-        !**\*TestAdapter.dll
-        !**\obj\**
-      searchFolder: "$(System.DefaultWorkingDirectory)"
-      testFiltercriteria: TestCategory=UnitTest|TestCategory=IntegrationTest
-      codeCoverageEnabled: true
-      runSettingsFile: '$(System.DefaultWorkingDirectory)\CodeCoverage.runsettings'
+      command: test
+      projects: '$(solution)'
+      arguments: '--configuration $(buildConfiguration) --no-build --filter "TestCategory=UnitTest|TestCategory=IntegrationTest" --settings CodeCoverage.runsettings'
 
-  - task: BuildQualityChecks@9
+  - task: BuildQualityChecks@10
     continueOnError: true
     inputs:
       checkWarnings: true
